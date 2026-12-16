@@ -1,0 +1,1708 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="正六角形のマスで、数字の周り6辺のうち線が通る辺の数を手がかりに1つの輪を作るパズル「六角スリザーリンク」。" />
+    <link rel="icon" href="data:," />
+    <title>六角スリザーリンク</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #faf6ee;
+        --surface: #ffffff;
+        --surface-alt: #f3ecdd;
+        --text: #232323;
+        --dim: #6f6a5e;
+        --border: #e3dac6;
+        --accent: #1d3557;
+        --on-accent: #ffffff;
+        --shu: #e4572e;
+        --yamabuki: #f2b33d;
+        --matcha: #5a9367;
+        --board-line-strong: #1d3557;
+        --slither-line: #0a1a2e;
+        --slither-grid: #9a855e;
+        --slither-auto-edge: #e4dac2;
+        --cell-conflict: #fbd9cf;
+        --radius: 16px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #16181f;
+          --surface: #22252f;
+          --surface-alt: #2b2f3c;
+          --text: #f2efe6;
+          --dim: #a49e8f;
+          --border: #3a3e4d;
+          --accent: #8fb8e8;
+          --on-accent: #101623;
+          --shu: #ff8a5c;
+          --matcha: #7fb98d;
+          --board-line-strong: #c9d6ea;
+          --slither-line: #ffffff;
+          --slither-grid: #767e96;
+          --slither-auto-edge: #333947;
+          --cell-conflict: #5c2e24;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button {
+        font: inherit; color: inherit; background: none; border: none;
+        padding: 0; cursor: pointer; min-height: 2.25rem;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button:disabled { cursor: default; }
+      button:focus-visible { outline: 3px solid var(--shu); outline-offset: 2px; }
+      /* SVG要素の outline は viewBox の倍率で拡大されて巨大な輪になる
+         ブラウザがあるため使わない。キーボードフォーカスは辺の
+         タップ範囲を囲む細い stroke で示す。 */
+      .board-frame polygon { outline: none; -webkit-tap-highlight-color: transparent; }
+      .board-frame polygon:focus { outline: none; }
+      .board-frame polygon:focus-visible { stroke: var(--shu); stroke-width: 0.07; stroke-linejoin: round; }
+      main { margin: 0 auto; width: 100%; max-width: 42rem; padding: 0 1rem; display: flex; flex-direction: column; align-items: center; }
+      .col { width: 100%; max-width: min(94vw, 440px); }
+      /* home */
+      .home-head { text-align: center; padding-top: 2rem; }
+      .home-icon { width: 4.5rem; height: 4.5rem; margin: 0 auto; color: var(--accent); }
+      .home-icon svg { width: 100%; height: 100%; display: block; }
+      h1 { margin: .5rem 0 0; font-size: 2rem; letter-spacing: .02em; }
+      .catch { margin: .75rem auto 0; max-width: 26rem; color: var(--dim); line-height: 1.7; font-size: .95rem; }
+      .btn { display: flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; font-weight: 700; padding: .8rem 1rem; width: 100%; }
+      .btn-primary { background: var(--accent); color: var(--on-accent); }
+      .btn-outline { border: 2px solid var(--accent); color: var(--accent); background: var(--surface); }
+      .btn-soft { background: var(--surface-alt); color: var(--text); }
+      .diff-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; margin-top: .75rem; width: 100%; }
+      .diff-top { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+      .diff-name { font-size: 1.15rem; font-weight: 800; }
+      .diff-sub { color: var(--dim); font-size: .85rem; }
+      .diff-stat { color: var(--dim); font-size: .85rem; margin-top: .25rem; }
+      .diff-actions { display: flex; gap: .5rem; margin-top: .75rem; }
+      .diff-actions .btn { padding: .65rem .75rem; }
+      .diff-actions .grow { flex: 2; } .diff-actions .shrink { flex: 1; font-size: .9rem; }
+      .home-note { color: var(--dim); font-size: .82rem; text-align: center; line-height: 1.7; margin: 1.25rem 0 2rem; }
+      .sound-row { display: flex; justify-content: center; margin-top: 1rem; }
+      .pill { display: inline-flex; align-items: center; gap: .4rem; background: var(--surface-alt); border-radius: 999px; padding: .45rem .9rem; font-weight: 700; font-size: .9rem; }
+      /* play header */
+      .bar { display: flex; align-items: center; gap: .4rem; width: 100%; padding-top: 1rem; }
+      .back { flex-shrink: 0; background: var(--surface-alt); border-radius: 999px; padding: .4rem .55rem; font-size: .82rem; font-weight: 700; white-space: nowrap; }
+      .titles { flex: 1; min-width: 0; text-align: center; }
+      .titles .name { margin: 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .72rem; letter-spacing: -.02em; }
+      .titles .sub { margin: 0; font-size: .75rem; color: var(--dim); white-space: nowrap; }
+      .timer { width: 2.4rem; flex-shrink: 0; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; margin: 0; }
+      .icon-btn { flex-shrink: 0; width: 2.3rem; height: 2.3rem; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--surface-alt); font-weight: 800; }
+      .icon-btn:disabled { opacity: .4; }
+      .icon-btn svg { width: 1.15rem; height: 1.15rem; }
+      .status { margin: .5rem 0 0; min-height: 1.4rem; font-size: .92rem; color: var(--dim); text-align: center; }
+      .status .bad { color: var(--shu); font-weight: 800; }
+      .board-wrap { margin-top: .25rem; width: min(94vw, 440px, 47dvh); }
+      .board-frame { position: relative; overflow: hidden; border-radius: .75rem; border: 3px solid var(--board-line-strong); background: var(--surface); }
+      .board-frame svg { display: block; width: 100%; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+      .zoom-row { margin-top: .5rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+      .zoom-hint { margin: 0; font-size: .75rem; color: var(--dim); }
+      .zoom-pill { display: flex; align-items: center; gap: .1rem; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: .15rem .25rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); flex-shrink: 0; }
+      .zoom-pill button { width: 2.4rem; height: 2.4rem; display: flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 1.1rem; font-weight: 800; }
+      .zoom-pill button.wide { width: auto; padding: 0 .65rem; font-size: .78rem; }
+      .zoom-pill button:disabled { opacity: .35; }
+      .zoom-rate { width: 2.9rem; text-align: center; font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+      .howto { margin: .75rem 0 0; text-align: center; font-size: .78rem; color: var(--dim); line-height: 1.6; }
+      .controls { display: flex; gap: .5rem; margin-top: .75rem; }
+      .controls button { flex: 1; background: var(--surface-alt); border-radius: .75rem; padding: .7rem .25rem; font-weight: 800; }
+      .controls button:disabled { opacity: .4; }
+      .controls button.danger { background: var(--shu); color: #fff; }
+      .save-area { margin-top: 1.25rem; padding-bottom: 1.5rem; }
+      .save-row { display: flex; gap: .5rem; }
+      .save-btn { flex: 2; display: flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; border: 2px solid var(--accent); padding: .8rem .5rem; font-size: 1rem; font-weight: 800; background: var(--surface); color: var(--accent); }
+      .save-btn.loaded { background: var(--accent); color: var(--on-accent); }
+      .save-btn svg { width: 1.25rem; height: 1.25rem; }
+      .del-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: .35rem; white-space: nowrap; border-radius: 999px; border: 2px solid var(--shu); padding: .8rem .4rem; font-weight: 800; font-size: .9rem; background: var(--surface); color: var(--shu); }
+      .del-btn.confirm { flex: 1.6; background: var(--shu); color: #fff; font-size: .82rem; }
+      .del-btn:disabled { opacity: .4; }
+      .del-btn svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+      .save-notice { margin: .5rem 0 0; min-height: 1.25rem; text-align: center; font-size: .78rem; color: var(--dim); }
+      /* clear */
+      .clear-banner { position: relative; margin-top: .75rem; display: flex; align-items: center; justify-content: center; gap: .75rem; background: var(--yamabuki); border-radius: 999px; padding: .6rem 2rem; box-shadow: 0 4px 14px rgba(0,0,0,.18); animation: clear-banner-in .65s cubic-bezier(.34,1.56,.64,1) both; }
+      .clear-banner .mark { width: 2.5rem; height: 2.5rem; border-radius: 999px; background: rgba(255,255,255,.7); display: flex; align-items: center; justify-content: center; color: #1d3557; animation: clear-icon-bob 1.6s ease-in-out .7s infinite; }
+      .clear-banner .mark svg { width: 1.5rem; height: 1.5rem; }
+      .clear-word { font-size: 1.9rem; font-weight: 900; letter-spacing: .06em; color: #5c3d00; }
+      .clear-letter { display: inline-block; animation: clear-letter-in .55s cubic-bezier(.34,1.56,.64,1) both; }
+      .clear-sparkle { position: absolute; left: 50%; top: 50%; width: .5rem; height: .5rem; border-radius: 999px; pointer-events: none; animation: clear-sparkle .95s ease-out both; }
+      @keyframes clear-banner-in { 0%{opacity:0;transform:translateY(-14px) scale(.7)} 55%{opacity:1;transform:translateY(3px) scale(1.06)} 75%{transform:translateY(-2px) scale(.98)} 100%{opacity:1;transform:none} }
+      @keyframes clear-letter-in { 0%{opacity:0;transform:translateY(10px) scale(.4) rotate(-8deg)} 60%{opacity:1;transform:translateY(-4px) scale(1.25) rotate(3deg)} 100%{opacity:1;transform:none} }
+      @keyframes clear-icon-bob { 0%,100%{transform:rotate(-4deg)} 50%{transform:translateY(-3px) rotate(4deg)} }
+      @keyframes clear-sparkle { 0%{opacity:0;transform:translate(0,0) scale(.4)} 25%{opacity:1} 100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.15)} }
+      .clear-panel { margin-top: 1rem; padding-bottom: 1.5rem; text-align: center; animation: clear-panel-in .5s ease-out .3s both; }
+      @keyframes clear-panel-in { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:none} }
+      .clear-sub { color: var(--dim); font-size: .9rem; margin: 0; }
+      .clear-stats { margin-top: .5rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 1.5rem; }
+      .clear-stats .lab { font-size: .75rem; color: var(--dim); margin: 0; }
+      .clear-stats .val { font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; margin: 0; }
+      .best-badge { display: inline-block; margin-top: .75rem; background: var(--yamabuki); color: #5c3d00; border-radius: 999px; padding: .3rem .8rem; font-size: .88rem; font-weight: 800; }
+      .clear-count { margin: .5rem 0 0; font-size: .9rem; color: var(--dim); }
+      .clear-actions { display: flex; gap: .5rem; margin-top: 1rem; }
+      .clear-actions .btn { flex: 1; }
+      /* modal */
+      .overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); padding: 1rem; }
+      .modal { width: 100%; max-width: 20rem; background: var(--surface); border-radius: 1.5rem; padding: 1.5rem; text-align: center; max-height: 85dvh; overflow-y: auto; }
+      .modal.wide { max-width: 24rem; text-align: left; }
+      .modal h2, .modal h3 { margin: 0; font-size: 1.2rem; }
+      .modal .dim { color: var(--dim); font-size: .9rem; margin-top: .35rem; }
+      .modal .btn { margin-top: .6rem; }
+      .modal ul { margin: .75rem 0 0; padding-left: 1.2rem; font-size: .92rem; line-height: 1.75; }
+      .modal li + li { margin-top: .5rem; }
+      /* tutorial */
+      .progress { display: flex; gap: .35rem; margin-top: .75rem; }
+      .progress span { height: .5rem; width: 1.6rem; border-radius: 999px; background: var(--border); }
+      @media (min-width: 640px) { .progress span { width: 2rem; } }
+      .progress span.done { background: var(--matcha); }
+      .progress span.now { background: var(--shu); }
+      .tut-card { position: relative; margin-top: .75rem; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 1rem 1rem 1rem 1.25rem; animation: tutorial-card-attention 1.15s ease-out 2; }
+      .tut-card .accent-bar { position: absolute; inset: 0 auto 0 0; width: .4rem; background: var(--shu); transform-origin: top; animation: tutorial-bar-in .7s ease-out both; }
+      .tut-title { margin: 0; font-size: 1.25rem; font-weight: 800; }
+      .tut-lines { margin-top: .5rem; display: grid; gap: .4rem; }
+      .tut-line { margin: 0; font-size: 1.06rem; line-height: 1.65; animation: tutorial-line-in .45s ease-out both; }
+      .tut-line.strong { font-weight: 800; }
+      @keyframes tutorial-card-attention { 0%{border-color:var(--shu);box-shadow:0 0 0 0 rgba(228,87,46,.45)} 70%{box-shadow:0 0 0 12px rgba(228,87,46,0)} 100%{border-color:var(--border);box-shadow:0 0 0 0 rgba(228,87,46,0)} }
+      @keyframes tutorial-bar-in { from{transform:scaleY(0)} to{transform:scaleY(1)} }
+      @keyframes tutorial-line-in { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
+      .tut-message { margin: .5rem 0 0; min-height: 1.75rem; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 800; color: var(--shu); }
+      .tut-board { width: min(90vw, 400px, 36dvh); animation: tutorial-board-in .45s ease-out .35s both; }
+      @keyframes tutorial-board-in { from{opacity:.15} to{opacity:1} }
+      .tut-foot { margin-top: .75rem; padding-bottom: 1.5rem; display: grid; gap: .5rem; }
+      .tut-foot .row { display: flex; gap: .5rem; }
+      .tut-foot .row .btn { flex: 1; }
+      .slither-highlight { animation: slither-highlight-pulse 1.5s ease-in-out infinite; }
+      @keyframes slither-highlight-pulse { 0%,100%{opacity:.22} 50%{opacity:.5} }
+      .making { padding: 4rem 0; text-align: center; color: var(--dim); font-weight: 700; }
+      @media (prefers-reduced-motion: reduce) {
+        .clear-banner, .clear-letter, .clear-sparkle, .clear-panel, .clear-banner .mark,
+        .tut-card, .tut-card .accent-bar, .tut-line, .tut-board, .slither-highlight { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      "use strict";
+      // ===== 六角スリザーリンク (standalone) =====
+      // Regular-hexagon cells, 7x7. A clue is how many of the hexagon's
+      // 6 edges the single loop passes through. No straight-run limit.
+      // Difficulty: 22 clues at every level, split by the number of "0"
+      // clues (easy 6, normal 3, hard 0). Puzzles are generated with a
+      // proven unique solution. Records, bests, in-progress games and
+      // settings live in this browser's localStorage only.
+      var SIZE = 7;
+      var CLUE_TOTAL = 22;
+      var ZEROS = { easy: 6, normal: 3, hard: 0 };
+      var DIFFS = [
+        { value: "easy", label: "やさしい", sub: "7×7・0多め" },
+        { value: "normal", label: "ふつう", sub: "7×7・0ふつう" },
+        { value: "hard", label: "むずかしい", sub: "7×7・0少なめ" }
+      ];
+      var RULES = [
+        "正六角形のマスの辺に沿って線を引いて、1つの大きな輪を作ります。輪は途中で枝分かれしたり、2つに分かれたりしてはいけません。",
+        "数字は、その六角形の周りの6辺のうち、線が通る辺の数です（0〜6）。たとえば「0」の周りには線が1本もなく、「5」の周りは6辺中5辺が線です。「0」の周りの6辺は最初から薄くなって、薄い×も付いています。",
+        "四角形版と違って、直線の本数に制限はありません。まっすぐ何本続いても大丈夫です。",
+        "辺をタップするたびに「線 → × → 消す」と切り替わります。点のところでは、線は0本か2本だけつながります（1本で終わったり、3本集まったりはしません）。",
+        "「ここには線が来ない」と分かった辺には×を付けると、その辺も薄くなって考えやすくなります（もう一度タップで消すと元の濃さに戻ります）。自分で付けた×印は、自動の薄い×より濃く表示されます。数字の本数だけ線が引けた六角形では、残りの辺にも自動で薄くなって薄い×が付きます。ある点で線が1本しかつながらなくなった辺は、自動で薄くなって薄い×が付きます（連鎖することもあります）。自動で薄くなった辺はタップでは変わりません。数字が合っていても、輪が2つに分かれていたら未完成です。",
+        "難易度は数字の総数ではなく「0」の数で変わります。やさしいは「0」が6個くらい、ふつうは3個くらい、むずかしいは0〜1個です。「0」が多いほど、最初から薄くなっている辺が多くて入りやすくなります。",
+        "盤面の下の「セーブ」で今の盤面を保存でき、もう一度タップすると「ロード」でその盤面に戻ります。「セーブ削除」は2回タップで削除です。",
+        "盤面だけ拡大できます。ピンチや盤面の下の＋／−ボタンで拡大・縮小し、拡大中はドラッグで移動できます。「全体」で元の大きさに戻ります。"
+      ];
+
+      // ---------- rng ----------
+      function mulberry32(seed) {
+        var a = seed >>> 0;
+        return function () {
+          a = (a + 0x6d2b79f5) >>> 0;
+          var t = a;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      function randomRng() { return mulberry32((Math.random() * 0xffffffff) >>> 0); }
+      function shuffled(items, rng) {
+        var arr = items.slice();
+        for (var i = arr.length - 1; i > 0; i--) {
+          var j = Math.floor(rng() * (i + 1));
+          var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+        }
+        return arr;
+      }
+      function range(n) { var r = []; for (var i = 0; i < n; i++) r.push(i); return r; }
+
+      // ---------- geometry ----------
+      // Flat-top regular hexagons in rows x cols offset columns: column c
+      // sits half a cell lower when c is odd. Centre (1.5c, sqrt3*(r +
+      // (c odd ? .5 : 0))), corners 1 unit away every 60 degrees, so
+      // every edge is 1 unit. Vertices/edges deduplicated by position.
+      var geoCache = {};
+      function geometry(rows, cols) {
+        var key = rows + "x" + cols;
+        if (geoCache[key]) return geoCache[key];
+        var sqrt3 = Math.sqrt(3);
+        var cellCenters = [], cellPolygons = [], vertexPoints = [], cellEdges = [];
+        var edgeVertices = [], edgeLabels = [];
+        var vertexIds = {}, edgeIds = {};
+        var sideNames = ["右下", "下", "左下", "左上", "上", "右上"];
+        for (var r = 0; r < rows; r++) {
+          for (var c = 0; c < cols; c++) {
+            var cx = 1.5 * c, cy = sqrt3 * (r + (c % 2 === 1 ? 0.5 : 0));
+            cellCenters.push({ x: cx, y: cy });
+            var corners = [], cornerIds = [];
+            for (var k = 0; k < 6; k++) {
+              var angle = (Math.PI / 3) * k;
+              var point = { x: cx + Math.cos(angle), y: cy + Math.sin(angle) };
+              corners.push(point);
+              var vkey = Math.round(point.x * 1000) + "," + Math.round(point.y * 1000);
+              if (vertexIds[vkey] === undefined) {
+                vertexIds[vkey] = vertexPoints.length;
+                vertexPoints.push(point);
+              }
+              cornerIds.push(vertexIds[vkey]);
+            }
+            cellPolygons.push(corners);
+            var edges = [];
+            for (var k2 = 0; k2 < 6; k2++) {
+              var a = cornerIds[k2], b = cornerIds[(k2 + 1) % 6];
+              var ekey = a < b ? a + "-" + b : b + "-" + a;
+              if (edgeIds[ekey] === undefined) {
+                edgeIds[ekey] = edgeVertices.length;
+                edgeVertices.push([a, b]);
+                edgeLabels.push("上から" + (r + 1) + "行目、左から" + (c + 1) + "列目の六角形の" + sideNames[k2] + "の辺");
+              }
+              edges.push(edgeIds[ekey]);
+            }
+            cellEdges.push(edges);
+          }
+        }
+        var edgeCount = edgeVertices.length;
+        var vertexEdges = vertexPoints.map(function () { return []; });
+        edgeVertices.forEach(function (pair, edge) {
+          vertexEdges[pair[0]].push(edge);
+          vertexEdges[pair[1]].push(edge);
+        });
+        var edgeCells = range(edgeCount).map(function () { return []; });
+        cellEdges.forEach(function (edges, cell) {
+          edges.forEach(function (edge) { edgeCells[edge].push(cell); });
+        });
+        var cellNeighbors = range(rows * cols).map(function () { return []; });
+        edgeCells.forEach(function (cells) {
+          if (cells.length !== 2) return;
+          cellNeighbors[cells[0]].push(cells[1]);
+          cellNeighbors[cells[1]].push(cells[0]);
+        });
+        var edgeEnds = edgeVertices.map(function (pair) {
+          var pa = vertexPoints[pair[0]], pb = vertexPoints[pair[1]];
+          return { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y };
+        });
+        var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        vertexPoints.forEach(function (p) {
+          minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+          maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
+        });
+        var geo = {
+          cellCount: rows * cols, edgeCount: edgeCount,
+          vertexCount: vertexPoints.length,
+          cellEdges: cellEdges, vertexEdges: vertexEdges,
+          edgeVertices: edgeVertices, edgeCells: edgeCells,
+          cellNeighbors: cellNeighbors, cellCenters: cellCenters,
+          cellPolygons: cellPolygons, edgeEnds: edgeEnds,
+          vertexPoints: vertexPoints, edgeLabels: edgeLabels,
+          bounds: { minX: minX, minY: minY, width: maxX - minX, height: maxY - minY },
+          clueFontSize: 0.62, minLoopEdges: 6
+        };
+        geoCache[key] = geo;
+        return geo;
+      }
+      var GEO = geometry(SIZE, SIZE);
+
+      // ---------- automatic x ----------
+      // Satisfied clue (lines drawn == number, "0" from the start) rings
+      // its remaining edges; chained: a blank edge that is the only one
+      // left that could connect at a point. Derived, never stored.
+      function autoX(geo, clues, board) {
+        var auto = new Set();
+        for (var i = 0; i < geo.cellCount; i++) {
+          var clue = clues[i];
+          if (clue === undefined || clue < 0) continue;
+          var edges = geo.cellEdges[i], lines = 0;
+          edges.forEach(function (e) { if (board[e] === 1) lines++; });
+          if (lines !== clue) continue;
+          edges.forEach(function (e) {
+            if (board[e] === 0 || (clue === 0 && board[e] === 2)) auto.add(e);
+          });
+        }
+        var changed = true;
+        while (changed) {
+          changed = false;
+          geo.vertexEdges.forEach(function (edges) {
+            var possible = edges.filter(function (e) { return board[e] !== 2 && !auto.has(e); });
+            if (possible.length !== 1) return;
+            if (board[possible[0]] === 0) { auto.add(possible[0]); changed = true; }
+          });
+        }
+        return auto;
+      }
+
+      // ---------- analysis ----------
+      function analyze(geo, clues, board) {
+        var auto = autoX(geo, clues, board);
+        var effective = board.map(function (v, e) { return auto.has(e) ? 2 : v; });
+        var conflictEdges = new Set(), conflictCells = new Set();
+        var satisfied = 0, total = 0;
+        var clueTooMany = null, clueImpossible = null;
+        for (var i = 0; i < geo.cellCount; i++) {
+          var clue = clues[i];
+          if (clue === undefined || clue < 0) continue;
+          total++;
+          var on = 0, unknown = 0;
+          geo.cellEdges[i].forEach(function (e) {
+            if (effective[e] === 1) on++; else if (effective[e] === 0) unknown++;
+          });
+          if (on === clue) satisfied++;
+          if (on > clue) {
+            conflictCells.add(i);
+            if (!clueTooMany) clueTooMany = "「" + clue + "」の周りに線が" + on + "本あります（" + clue + "本のはずです）";
+          } else if (on + unknown < clue) {
+            conflictCells.add(i);
+            if (!clueImpossible) clueImpossible = "「" + clue + "」の周りは線が" + clue + "本必要なのに、×が多すぎます";
+          }
+        }
+        var vertexReason = null;
+        var vertexDegree = new Array(geo.vertexCount).fill(0);
+        geo.vertexEdges.forEach(function (edges, v) {
+          var on = 0, unknown = 0;
+          edges.forEach(function (e) {
+            if (effective[e] === 1) on++; else if (effective[e] === 0) unknown++;
+          });
+          vertexDegree[v] = on;
+          if (on >= 3) {
+            edges.forEach(function (e) { if (effective[e] === 1) conflictEdges.add(e); });
+            if (!vertexReason) vertexReason = "線が3本集まっている点があります。輪は1本の線でつながります";
+          } else if (on === 1 && unknown === 0) {
+            edges.forEach(function (e) { if (effective[e] === 1) conflictEdges.add(e); });
+            if (!vertexReason) vertexReason = "線の端が行き止まりになっています";
+          }
+        });
+        var lineEdges = [];
+        effective.forEach(function (v, e) { if (v === 1) lineEdges.push(e); });
+        var visited = new Set(), closedLoops = [], components = 0;
+        lineEdges.forEach(function (start) {
+          if (visited.has(start)) return;
+          components++;
+          var component = [], vertices = new Set(), stack = [start];
+          visited.add(start);
+          while (stack.length) {
+            var edge = stack.pop();
+            component.push(edge);
+            geo.edgeVertices[edge].forEach(function (vertex) {
+              vertices.add(vertex);
+              geo.vertexEdges[vertex].forEach(function (next) {
+                if (effective[next] === 1 && !visited.has(next)) {
+                  visited.add(next); stack.push(next);
+                }
+              });
+            });
+          }
+          var closed = component.length >= geo.minLoopEdges;
+          vertices.forEach(function (vertex) {
+            if (vertexDegree[vertex] !== 2) closed = false;
+          });
+          if (closed) closedLoops.push(component);
+        });
+        var allSatisfied = satisfied === total && conflictCells.size === 0;
+        var isWin = lineEdges.length > 0 && components === 1 &&
+          closedLoops.length === 1 && allSatisfied;
+        var loopReason = null;
+        if (!isWin && closedLoops.length > 0) {
+          if (components > 1) {
+            closedLoops.forEach(function (loop) { loop.forEach(function (e) { conflictEdges.add(e); }); });
+            loopReason = "輪が分かれています。1つの大きな輪にしましょう";
+          } else if (!allSatisfied) {
+            closedLoops.forEach(function (loop) { loop.forEach(function (e) { conflictEdges.add(e); }); });
+            loopReason = "輪は閉じましたが、数字が合っていません";
+          }
+        }
+        return {
+          conflictEdges: conflictEdges, conflictCells: conflictCells,
+          reason: vertexReason || clueTooMany || clueImpossible || loopReason,
+          satisfiedClues: satisfied, totalClues: total,
+          lineCount: lineEdges.length, isWin: isWin
+        };
+      }
+
+      // ---------- solver (uniqueness while carving) ----------
+      // state: -1 unknown, 0 no line, 1 line.
+      function propagate(geo, clues, state) {
+        var cellQueue = [], vertexQueue = [];
+        var cellQueued = new Array(clues.length).fill(false);
+        var vertexQueued = new Array(geo.vertexEdges.length).fill(false);
+        function queueCell(cell) {
+          if (!cellQueued[cell]) { cellQueued[cell] = true; cellQueue.push(cell); }
+        }
+        function queueVertex(v) {
+          if (!vertexQueued[v]) { vertexQueued[v] = true; vertexQueue.push(v); }
+        }
+        function setEdge(edge, value) {
+          var cur = state[edge];
+          if (cur === value) return true;
+          if (cur !== -1) return false;
+          state[edge] = value;
+          geo.edgeCells[edge].forEach(queueCell);
+          geo.edgeVertices[edge].forEach(queueVertex);
+          return true;
+        }
+        var i, v;
+        for (i = 0; i < clues.length; i++) queueCell(i);
+        for (v = 0; v < geo.vertexEdges.length; v++) queueVertex(v);
+        while (cellQueue.length || vertexQueue.length) {
+          while (cellQueue.length) {
+            i = cellQueue.pop(); cellQueued[i] = false;
+            var clue = clues[i];
+            if (clue === undefined || clue < 0) continue;
+            var on = 0, unknown = [];
+            geo.cellEdges[i].forEach(function (e) {
+              if (state[e] === 1) on++; else if (state[e] === -1) unknown.push(e);
+            });
+            if (on > clue || on + unknown.length < clue) return "dead";
+            if (!unknown.length) continue;
+            if (on === clue) {
+              for (var a = 0; a < unknown.length; a++) if (!setEdge(unknown[a], 0)) return "dead";
+            } else if (on + unknown.length === clue) {
+              for (var b = 0; b < unknown.length; b++) if (!setEdge(unknown[b], 1)) return "dead";
+            }
+          }
+          while (vertexQueue.length) {
+            v = vertexQueue.pop(); vertexQueued[v] = false;
+            var von = 0, vunknown = [];
+            geo.vertexEdges[v].forEach(function (e) {
+              if (state[e] === 1) von++; else if (state[e] === -1) vunknown.push(e);
+            });
+            if (von > 2) return "dead";
+            if (von === 2) {
+              for (var c = 0; c < vunknown.length; c++) if (!setEdge(vunknown[c], 0)) return "dead";
+            } else if (vunknown.length === 1) {
+              if (!setEdge(vunknown[0], von === 1 ? 1 : 0)) return "dead";
+            } else if (von === 1 && vunknown.length === 0) return "dead";
+          }
+        }
+        var vertexDegree = new Array(geo.vertexEdges.length).fill(0);
+        var lineCount = 0;
+        state.forEach(function (val, edge) {
+          if (val !== 1) return;
+          lineCount++;
+          geo.edgeVertices[edge].forEach(function (vertex) { vertexDegree[vertex]++; });
+        });
+        if (lineCount === 0) {
+          return state.every(function (val) { return val !== -1; }) ? "dead" : "open";
+        }
+        var visited = new Set();
+        for (var start = 0; start < state.length; start++) {
+          if (state[start] !== 1 || visited.has(start)) continue;
+          var component = [], vertices = new Set(), stack = [start];
+          visited.add(start);
+          while (stack.length) {
+            var edge2 = stack.pop();
+            component.push(edge2);
+            geo.edgeVertices[edge2].forEach(function (vertex) {
+              vertices.add(vertex);
+              geo.vertexEdges[vertex].forEach(function (next) {
+                if (state[next] === 1 && !visited.has(next)) {
+                  visited.add(next); stack.push(next);
+                }
+              });
+            });
+          }
+          var closed = component.length >= geo.minLoopEdges;
+          vertices.forEach(function (vertex) {
+            if (vertexDegree[vertex] !== 2) closed = false;
+          });
+          if (!closed) continue;
+          if (component.length !== lineCount) return "dead";
+          for (i = 0; i < clues.length; i++) {
+            if (clues[i] === undefined || clues[i] < 0) continue;
+            var con = 0;
+            geo.cellEdges[i].forEach(function (e) { if (state[e] === 1) con++; });
+            if (con !== clues[i]) return "dead";
+          }
+          for (var e2 = 0; e2 < state.length; e2++) if (state[e2] === -1) state[e2] = 0;
+          return "solved";
+        }
+        return state.every(function (val) { return val !== -1; }) ? "dead" : "open";
+      }
+      function countSolutions(geo, clues, state, limit, budget) {
+        if (budget.check-- <= 0 || budget.total-- <= 0) return limit;
+        var status = propagate(geo, clues, state);
+        if (status === "dead") return 0;
+        if (status === "solved") return 1;
+        var branch = -1, bestUnknown = Infinity;
+        for (var i = 0; i < clues.length; i++) {
+          if (clues[i] === undefined || clues[i] < 0) continue;
+          var unknown = geo.cellEdges[i].filter(function (e) { return state[e] === -1; });
+          if (unknown.length && unknown.length < bestUnknown) {
+            bestUnknown = unknown.length; branch = unknown[0];
+            if (bestUnknown === 1) break;
+          }
+        }
+        if (branch === -1) {
+          for (var edge = 0; edge < state.length && branch === -1; edge++) {
+            if (state[edge] !== -1) continue;
+            var touching = geo.edgeVertices[edge].some(function (vertex) {
+              return geo.vertexEdges[vertex].some(function (e) { return state[e] === 1; });
+            });
+            if (touching) branch = edge;
+          }
+        }
+        if (branch === -1) branch = state.indexOf(-1);
+        if (branch === -1) return 0;
+        var total = 0;
+        [1, 0].forEach(function (value) {
+          if (total >= limit) return;
+          var next = state.slice();
+          next[branch] = value;
+          total += countSolutions(geo, clues, next, limit - total, budget);
+        });
+        return total;
+      }
+
+      // ---------- generation ----------
+      // A random single loop: boundary of a hole-free blob of hexagons.
+      function growLoop(geo, rng) {
+        var total = geo.cellCount;
+        var targetArea = Math.round(total * (0.42 + rng() * 0.16));
+        var region = new Array(total).fill(false);
+        region[Math.floor(rng() * total)] = true;
+        var area = 1;
+        var borderCells = new Set();
+        geo.edgeCells.forEach(function (cells) {
+          if (cells.length === 1) borderCells.add(cells[0]);
+        });
+        function createsHole(index) {
+          var seen = new Array(total).fill(false), stack = [];
+          borderCells.forEach(function (cell) {
+            if (!region[cell] && cell !== index) { seen[cell] = true; stack.push(cell); }
+          });
+          while (stack.length) {
+            var cell = stack.pop();
+            geo.cellNeighbors[cell].forEach(function (next) {
+              if (!seen[next] && !region[next] && next !== index) {
+                seen[next] = true; stack.push(next);
+              }
+            });
+          }
+          for (var i = 0; i < total; i++) {
+            if (!region[i] && i !== index && !seen[i]) return true;
+          }
+          return false;
+        }
+        while (area < targetArea) {
+          var frontier = {};
+          for (var i = 0; i < total; i++) {
+            if (!region[i]) continue;
+            geo.cellNeighbors[i].forEach(function (next) {
+              if (!region[next]) frontier[next] = (frontier[next] || 0) + 1;
+            });
+          }
+          var candidates = [];
+          Object.keys(frontier).forEach(function (key) {
+            var index = Number(key), touching = frontier[key];
+            if (createsHole(index)) return;
+            var weight = touching === 1 ? 0.45 : touching === 2 ? 1.2 : touching === 3 ? 1.7 : 1.5;
+            candidates.push({ index: index, weight: weight * (0.7 + rng() * 0.6) });
+          });
+          if (!candidates.length) break;
+          var weightSum = candidates.reduce(function (s, c) { return s + c.weight; }, 0);
+          var pick = rng() * weightSum, chosen = candidates[candidates.length - 1];
+          for (var j = 0; j < candidates.length; j++) {
+            pick -= candidates[j].weight;
+            if (pick <= 0) { chosen = candidates[j]; break; }
+          }
+          region[chosen.index] = true;
+          area++;
+        }
+        if (area < total * 0.3) return null;
+        var solution = new Array(geo.edgeCount).fill(0), perimeter = 0;
+        geo.edgeCells.forEach(function (cells, edge) {
+          var inside = cells.filter(function (cell) { return region[cell]; }).length;
+          if (inside === 1) { solution[edge] = 1; perimeter++; }
+        });
+        if (perimeter < 30) return null;
+        return solution;
+      }
+      function pickZeros(geo, zeroCells, fullClues, want, rng) {
+        function touchingNumbered(index) {
+          return geo.cellNeighbors[index].filter(function (cell) { return fullClues[cell] > 0; }).length;
+        }
+        var picked = [];
+        while (picked.length < Math.min(want, zeroCells.length)) {
+          var best = -1, bestScore = -Infinity;
+          zeroCells.forEach(function (index) {
+            if (picked.indexOf(index) !== -1) return;
+            var center = geo.cellCenters[index], minDistance = Infinity;
+            picked.forEach(function (other) {
+              var oc = geo.cellCenters[other];
+              var d = Math.abs(center.x - oc.x) + Math.abs(center.y - oc.y);
+              if (d < minDistance) minDistance = d;
+            });
+            var score = (picked.length === 0 ? 0 : minDistance * 10) +
+              touchingNumbered(index) + rng() * 2;
+            if (score > bestScore) { bestScore = score; best = index; }
+          });
+          if (best === -1) break;
+          picked.push(best);
+        }
+        return picked;
+      }
+      function generatePuzzle(difficulty, rng) {
+        var geo = GEO, targetZeros = ZEROS[difficulty];
+        var best = null, bestScore = Infinity;
+        var budget = { check: 0, total: 50000 };
+        for (var attempt = 0; attempt < 24; attempt++) {
+          var solution = null;
+          for (var tries = 0; tries < 80 && !solution; tries++) solution = growLoop(geo, rng);
+          if (!solution) continue;
+          var loop = solution;
+          var clues = range(geo.cellCount).map(function (i) {
+            var count = 0;
+            geo.cellEdges[i].forEach(function (e) { if (loop[e] === 1) count++; });
+            return count;
+          });
+          var zeroCells = range(geo.cellCount).filter(function (i) { return clues[i] === 0; });
+          var nonzeroCells = range(geo.cellCount).filter(function (i) { return clues[i] > 0; });
+          var keepZeros = new Set(pickZeros(geo, zeroCells, clues, targetZeros, rng));
+          var order = shuffled(zeroCells.filter(function (i) { return !keepZeros.has(i); }), rng)
+            .concat(shuffled(nonzeroCells, rng))
+            .concat(shuffled(Array.from(keepZeros), rng));
+          var remaining = geo.cellCount;
+          for (var pass = 0; pass < 2 && remaining > CLUE_TOTAL; pass++) {
+            for (var oi = 0; oi < order.length; oi++) {
+              if (remaining <= CLUE_TOTAL || budget.total <= 0) break;
+              var index = order[oi];
+              if (clues[index] < 0) continue;
+              var saved = clues[index];
+              clues[index] = -1;
+              budget.check = 2500;
+              var state = new Array(geo.edgeCount).fill(-1);
+              if (countSolutions(geo, clues, state, 2, budget) === 1) remaining--;
+              else clues[index] = saved;
+            }
+          }
+          var zeros = clues.filter(function (v) { return v === 0; }).length;
+          var zeroMiss = difficulty === "hard"
+            ? Math.max(0, zeros - 1) : Math.abs(zeros - targetZeros);
+          var score = (remaining - CLUE_TOTAL) * 2 + zeroMiss;
+          if (score === 0) return { clues: clues, solution: loop };
+          if (score < bestScore) { bestScore = score; best = { clues: clues, solution: loop }; }
+          if (budget.total <= 0) break;
+        }
+        return best;
+      }
+
+      // ---------- sound: low wooden knock ----------
+      var PRESETS = {
+        tap: { hz: 140, gain: 0.03, impactHz: 620, impactGain: 0.016, decay: 0.15 },
+        place: { hz: 122, gain: 0.045, impactHz: 680, impactGain: 0.022, decay: 0.19 },
+        erase: { hz: 168, gain: 0.026, impactHz: 560, impactGain: 0.013, decay: 0.13 },
+        select: { hz: 188, gain: 0.018, impactHz: 520, impactGain: 0.009, decay: 0.11 },
+        mark: { hz: 208, gain: 0.016, impactHz: 500, impactGain: 0.008, decay: 0.1 },
+        blocked: { hz: 94, gain: 0.034, impactHz: 360, impactGain: 0.014, decay: 0.17 }
+      };
+      var audioCtx = null, masterGain = null, noiseBuffer = null, lastPlayedAt = 0;
+      function playSound(kind) {
+        if (!store.sound) return;
+        var now = performance.now();
+        if (now - lastPlayedAt < 35) return;
+        lastPlayedAt = now;
+        try {
+          if (!audioCtx) {
+            var Ctor = window.AudioContext || window.webkitAudioContext;
+            if (!Ctor) return;
+            audioCtx = new Ctor();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.2;
+            masterGain.connect(audioCtx.destination);
+            noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate / 2, audioCtx.sampleRate);
+            var data = noiseBuffer.getChannelData(0);
+            for (var i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          var preset = PRESETS[kind] || PRESETS.tap;
+          var t = audioCtx.currentTime;
+          var wobble = 0.985 + Math.random() * 0.03;
+          var fundamental = preset.hz * wobble;
+          if (noiseBuffer) {
+            var noise = audioCtx.createBufferSource();
+            noise.buffer = noiseBuffer;
+            var lowpass = audioCtx.createBiquadFilter();
+            lowpass.type = "lowpass";
+            lowpass.frequency.value = preset.impactHz * wobble;
+            lowpass.Q.value = 0.7;
+            var impactGain = audioCtx.createGain();
+            impactGain.gain.setValueAtTime(0.0001, t);
+            impactGain.gain.exponentialRampToValueAtTime(preset.impactGain, t + 0.003);
+            impactGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+            noise.connect(lowpass); lowpass.connect(impactGain); impactGain.connect(masterGain);
+            noise.start(t, Math.random() * 0.3, 0.07);
+          }
+          function tone(freq, peak, decay, settle) {
+            var osc = audioCtx.createOscillator();
+            osc.type = "sine";
+            if (settle) {
+              osc.frequency.setValueAtTime(freq * 1.12, t);
+              osc.frequency.exponentialRampToValueAtTime(freq, t + 0.04);
+            } else osc.frequency.value = freq;
+            var g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(peak, t + 0.004);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+            osc.connect(g); g.connect(masterGain);
+            osc.start(t); osc.stop(t + decay + 0.02);
+          }
+          tone(fundamental, preset.gain, preset.decay, true);
+          tone(fundamental * 2.72, preset.gain * 0.42, preset.decay * 0.55, false);
+          tone(fundamental * 4.85, preset.gain * 0.16, preset.decay * 0.32, false);
+        } catch (e) { /* audio is decoration */ }
+      }
+
+      // ---------- storage (this browser only) ----------
+      var STORAGE_KEY = "hex-slitherlink-v1";
+      var store = { sound: true, stats: {}, progress: {} };
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            store.sound = parsed.sound !== false;
+            store.stats = parsed.stats || {};
+            store.progress = parsed.progress || {};
+          }
+        }
+      } catch (e) { /* fresh start */ }
+      function persist() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (e) {}
+      }
+      function statFor(diff) {
+        return store.stats[diff] || { clears: 0, best: null };
+      }
+
+      // ---------- helpers ----------
+      function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+      function formatTime(sec) {
+        return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+      }
+      function diffLabel(diff) {
+        for (var i = 0; i < DIFFS.length; i++) if (DIFFS[i].value === diff) return DIFFS[i].label;
+        return "";
+      }
+      var HEX_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4Z"/><path d="M12 7.6 16.2 10v4.8L12 17.2 7.8 14.8V10Z" stroke-width="1.8"/><circle cx="12" cy="12.4" r="1.2" fill="currentColor" stroke="none"/></svg>';
+      function soundIcon() {
+        return store.sound
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="m16 9 5 6M21 9l-5 6"/></svg>';
+      }
+      function soundButton(cls) {
+        return '<button type="button" class="' + cls + '" data-action="sound" aria-label="タップ音を' +
+          (store.sound ? "オフ" : "オン") + 'にする" aria-pressed="' + store.sound + '">' + soundIcon() + "</button>";
+      }
+
+      // ---------- board rendering ----------
+      // One SVG in cell units. view = {scale,x,y} is the viewBox window
+      // (board-only zoom). Tap = press+release without moving; nearest
+      // edge within half a unit wins. No double-tap zoom.
+      var MAX_SCALE = 3, TAP_SLOP = 12;
+      function boardSvg(opts) {
+        var geo = opts.geometry, clues = opts.clues, board = opts.board;
+        var hinted = new Set(opts.hinted || []);
+        var auto = opts.autoXEdges || new Set();
+        var conflictEdges = opts.conflictEdges || new Set();
+        var conflictCells = opts.conflictCells || new Set();
+        var pad = 0.6;
+        var spanX = geo.bounds.width + pad * 2, spanY = geo.bounds.height + pad * 2;
+        var view = opts.view || { scale: 1, x: geo.bounds.minX - pad, y: geo.bounds.minY - pad };
+        var vertexDegree = new Array(geo.vertexCount).fill(0);
+        board.forEach(function (v, edge) {
+          if (v !== 1) return;
+          vertexDegree[geo.edgeVertices[edge][0]]++;
+          vertexDegree[geo.edgeVertices[edge][1]]++;
+        });
+        var s = "";
+        s += '<svg data-board="1" viewBox="' + view.x + " " + view.y + " " +
+          (spanX / view.scale) + " " + (spanY / view.scale) + '" role="group" aria-label="' +
+          esc(opts.ariaLabel) + '" style="touch-action:' + (opts.interactive ? "none" : "auto") +
+          ";aspect-ratio:" + spanX + " / " + spanY + '">';
+        conflictCells.forEach(function (i) {
+          s += '<polygon points="' + geo.cellPolygons[i].map(function (p) { return p.x + "," + p.y; }).join(" ") + '" fill="var(--cell-conflict)"/>';
+        });
+        for (var e = 0; e < geo.edgeCount; e++) {
+          var ends = geo.edgeEnds[e];
+          var faded = auto.has(e) || board[e] === 2;
+          s += '<line x1="' + ends.x1 + '" y1="' + ends.y1 + '" x2="' + ends.x2 + '" y2="' + ends.y2 +
+            '" stroke="' + (faded ? "var(--slither-auto-edge)" : "var(--slither-grid)") +
+            '" stroke-width="' + (faded ? 0.035 : 0.045) + '"/>';
+        }
+        if (opts.highlightEdge !== null && opts.highlightEdge !== undefined) {
+          var h = geo.edgeEnds[opts.highlightEdge];
+          s += '<line class="slither-highlight" x1="' + h.x1 + '" y1="' + h.y1 + '" x2="' + h.x2 +
+            '" y2="' + h.y2 + '" stroke="var(--shu)" stroke-width="0.34" stroke-linecap="round" opacity="0.35"/>';
+        }
+        for (var e2 = 0; e2 < geo.edgeCount; e2++) {
+          var v = board[e2], isAuto = auto.has(e2);
+          if (v === 1 || (!isAuto && v !== 2)) continue;
+          var en = geo.edgeEnds[e2];
+          var mx = (en.x1 + en.x2) / 2, my = (en.y1 + en.y2) / 2;
+          var len = Math.hypot(en.x2 - en.x1, en.y2 - en.y1) || 1;
+          var ux = (en.x2 - en.x1) / len, uy = (en.y2 - en.y1) / len;
+          var d = isAuto ? 0.085 : 0.11;
+          function arm(su, sn) { return { x: mx + (su * ux - sn * uy) * d, y: my + (su * uy + sn * ux) * d }; }
+          var p1 = arm(1, 1), p2 = arm(-1, -1), p3 = arm(1, -1), p4 = arm(-1, 1);
+          s += '<g stroke="var(--dim)" stroke-width="' + (isAuto ? 0.032 : 0.05) +
+            '" stroke-linecap="round" opacity="' + (isAuto ? 0.45 : 0.75) + '">' +
+            '<line x1="' + p1.x + '" y1="' + p1.y + '" x2="' + p2.x + '" y2="' + p2.y + '"/>' +
+            '<line x1="' + p3.x + '" y1="' + p3.y + '" x2="' + p4.x + '" y2="' + p4.y + '"/></g>';
+        }
+        board.forEach(function (v, edge) {
+          if (v !== 1) return;
+          var en = geo.edgeEnds[edge];
+          var color = conflictEdges.has(edge) ? "var(--shu)"
+            : hinted.has(edge) ? "var(--matcha)" : "var(--slither-line)";
+          s += '<line x1="' + en.x1 + '" y1="' + en.y1 + '" x2="' + en.x2 + '" y2="' + en.y2 +
+            '" stroke="' + color + '" stroke-width="0.16" stroke-linecap="round"/>';
+        });
+        clues.forEach(function (clue, i) {
+          if (clue < 0) return;
+          var center = geo.cellCenters[i];
+          var on = geo.cellEdges[i].filter(function (e) { return board[e] === 1; }).length;
+          var fill = conflictCells.has(i) ? "var(--shu)"
+            : on === clue ? "var(--matcha)" : "var(--text)";
+          s += '<text x="' + center.x + '" y="' + center.y + '" text-anchor="middle" dominant-baseline="central" font-size="' +
+            geo.clueFontSize + '" font-weight="700" fill="' + fill + '">' + clue + "</text>";
+        });
+        geo.vertexPoints.forEach(function (point, i) {
+          var degree = vertexDegree[i];
+          s += '<circle cx="' + point.x + '" cy="' + point.y + '" r="' + (degree >= 3 ? 0.1 : 0.055) +
+            '" fill="' + (degree >= 3 ? "var(--shu)" : "var(--slither-grid)") +
+            '" opacity="' + (degree >= 3 ? 1 : 0.85) + '"/>';
+        });
+        if (opts.interactive) {
+          for (var e3 = 0; e3 < geo.edgeCount; e3++) {
+            var en3 = geo.edgeEnds[e3];
+            var len3 = Math.hypot(en3.x2 - en3.x1, en3.y2 - en3.y1) || 1;
+            var nx = (-(en3.y2 - en3.y1) / len3) * 0.26;
+            var ny = ((en3.x2 - en3.x1) / len3) * 0.26;
+            var pts = [
+              (en3.x1 + nx) + "," + (en3.y1 + ny),
+              (en3.x2 + nx) + "," + (en3.y2 + ny),
+              (en3.x2 - nx) + "," + (en3.y2 - ny),
+              (en3.x1 - nx) + "," + (en3.y1 - ny)
+            ].join(" ");
+            var stateLabel = board[e3] === 1 ? "線"
+              : auto.has(e3) ? "自動で薄くなった辺（固定）"
+              : board[e3] === 2 ? "×" : "空";
+            s += '<polygon points="' + pts + '" fill="transparent" tabindex="0" role="button" data-edge="' + e3 + '"' +
+              (auto.has(e3) ? ' aria-disabled="true"' : "") +
+              ' aria-label="' + esc(geo.edgeLabels[e3] + "、" + stateLabel) + '"/>';
+          }
+        }
+        s += "</svg>";
+        return s;
+      }
+
+      // Attach tap / pinch / pan handling to a rendered board svg.
+      // ctl: {geometry, view (mutable), zoomable, onTapEdge, onViewChange}
+      function attachBoard(svg, ctl) {
+        var geo = ctl.geometry, pad = 0.6;
+        var spanX = geo.bounds.width + pad * 2, spanY = geo.bounds.height + pad * 2;
+        var originX = geo.bounds.minX - pad, originY = geo.bounds.minY - pad;
+        var pointers = new Map(), gesture = null, anim = null, animTimer = null;
+        function clampView(scale, x, y) {
+          var cs = Math.min(MAX_SCALE, Math.max(1, scale));
+          var sx = spanX / cs, sy = spanY / cs;
+          return {
+            scale: cs,
+            x: Math.min(originX + spanX - sx, Math.max(originX, x)),
+            y: Math.min(originY + spanY - sy, Math.max(originY, y))
+          };
+        }
+        function applyView(next) {
+          var clamped = clampView(next.scale, next.x, next.y);
+          ctl.view.scale = clamped.scale; ctl.view.x = clamped.x; ctl.view.y = clamped.y;
+          svg.setAttribute("viewBox", clamped.x + " " + clamped.y + " " +
+            (spanX / clamped.scale) + " " + (spanY / clamped.scale));
+          if (ctl.onViewChange) ctl.onViewChange(clamped);
+          return clamped;
+        }
+        function cancelAnim() {
+          if (anim !== null) { cancelAnimationFrame(anim); anim = null; }
+          if (animTimer !== null) { clearTimeout(animTimer); animTimer = null; }
+        }
+        function animateView(target) {
+          cancelAnim();
+          var from = { scale: ctl.view.scale, x: ctl.view.x, y: ctl.view.y };
+          var to = clampView(target.scale, target.x, target.y);
+          var start = performance.now();
+          function step(now) {
+            var t = Math.min(1, (now - start) / 220);
+            var eased = 1 - Math.pow(1 - t, 3);
+            applyView({
+              scale: from.scale + (to.scale - from.scale) * eased,
+              x: from.x + (to.x - from.x) * eased,
+              y: from.y + (to.y - from.y) * eased
+            });
+            anim = t < 1 ? requestAnimationFrame(step) : null;
+          }
+          anim = requestAnimationFrame(step);
+          animTimer = setTimeout(function () {
+            animTimer = null;
+            if (anim !== null) { cancelAnimationFrame(anim); anim = null; }
+            applyView(to);
+          }, 260);
+        }
+        ctl.zoomAt = function (scale, fracX, fracY) {
+          var cur = ctl.view;
+          var anchorX = cur.x + fracX * (spanX / cur.scale);
+          var anchorY = cur.y + fracY * (spanY / cur.scale);
+          var cs = Math.min(MAX_SCALE, Math.max(1, scale));
+          animateView({
+            scale: scale,
+            x: anchorX - fracX * (spanX / cs),
+            y: anchorY - fracY * (spanY / cs)
+          });
+        };
+        ctl.resetView = function () {
+          animateView({ scale: 1, x: originX, y: originY });
+        };
+        function toCell(clientX, clientY, rect, view) {
+          return {
+            x: view.x + ((clientX - rect.left) / rect.width) * (spanX / view.scale),
+            y: view.y + ((clientY - rect.top) / rect.height) * (spanY / view.scale)
+          };
+        }
+        function nearestEdge(x, y) {
+          var best = null;
+          for (var edge = 0; edge < geo.edgeCount; edge++) {
+            var en = geo.edgeEnds[edge];
+            var dx = en.x2 - en.x1, dy = en.y2 - en.y1;
+            var lenSq = dx * dx + dy * dy;
+            var t = lenSq === 0 ? 0 : Math.min(1, Math.max(0, ((x - en.x1) * dx + (y - en.y1) * dy) / lenSq));
+            var dist = Math.hypot(x - (en.x1 + t * dx), y - (en.y1 + t * dy));
+            if (!best || dist < best.dist) best = { edge: edge, dist: dist };
+          }
+          return best;
+        }
+        svg.addEventListener("pointerdown", function (event) {
+          // タップで辺の polygon にフォーカスさせない。フォーカス枠や
+          // タップハイライトが盤面の倍率で巨大化して画面を覆うのを防ぐ。
+          // キーボードの Tab フォーカスはそのまま使える。
+          event.preventDefault();
+          cancelAnim();
+          try { svg.setPointerCapture(event.pointerId); } catch (e) {}
+          pointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+          var pts = Array.from(pointers.values());
+          if (ctl.zoomable && pts.length === 2) {
+            var rect = svg.getBoundingClientRect();
+            var midX = (pts[0].clientX + pts[1].clientX) / 2;
+            var midY = (pts[0].clientY + pts[1].clientY) / 2;
+            var anchor = toCell(midX, midY, rect, ctl.view);
+            gesture = {
+              kind: "pinch",
+              startDist: Math.max(1, Math.hypot(pts[0].clientX - pts[1].clientX, pts[0].clientY - pts[1].clientY)),
+              startView: { scale: ctl.view.scale, x: ctl.view.x, y: ctl.view.y },
+              anchorX: anchor.x, anchorY: anchor.y
+            };
+            return;
+          }
+          if (pts.length > 1) { gesture = { kind: "dead" }; return; }
+          var rect2 = svg.getBoundingClientRect();
+          var pos = toCell(event.clientX, event.clientY, rect2, ctl.view);
+          var near = nearestEdge(pos.x, pos.y);
+          gesture = {
+            kind: "single", pointerId: event.pointerId,
+            startX: event.clientX, startY: event.clientY,
+            startEdge: near && near.dist <= 0.5 ? near.edge : null,
+            startView: { scale: ctl.view.scale, x: ctl.view.x, y: ctl.view.y },
+            moved: false
+          };
+        });
+        svg.addEventListener("pointermove", function (event) {
+          if (!gesture || event.buttons === 0 || !pointers.has(event.pointerId)) return;
+          pointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+          var rect = svg.getBoundingClientRect();
+          if (gesture.kind === "pinch") {
+            var pts = Array.from(pointers.values());
+            if (pts.length < 2) return;
+            var dist = Math.max(1, Math.hypot(pts[0].clientX - pts[1].clientX, pts[0].clientY - pts[1].clientY));
+            var scale = gesture.startView.scale * (dist / gesture.startDist);
+            var cs = Math.min(MAX_SCALE, Math.max(1, scale));
+            var fracX = ((pts[0].clientX + pts[1].clientX) / 2 - rect.left) / rect.width;
+            var fracY = ((pts[0].clientY + pts[1].clientY) / 2 - rect.top) / rect.height;
+            applyView({
+              scale: cs,
+              x: gesture.anchorX - fracX * (spanX / cs),
+              y: gesture.anchorY - fracY * (spanY / cs)
+            });
+            return;
+          }
+          if (gesture.kind !== "single" || gesture.pointerId !== event.pointerId) return;
+          var dx = event.clientX - gesture.startX, dy = event.clientY - gesture.startY;
+          if (Math.hypot(dx, dy) > TAP_SLOP) gesture.moved = true;
+          if (gesture.moved && ctl.zoomable && gesture.startView.scale > 1) {
+            var cellsPerPx = spanX / gesture.startView.scale / rect.width;
+            applyView({
+              scale: gesture.startView.scale,
+              x: gesture.startView.x - dx * cellsPerPx,
+              y: gesture.startView.y - dy * cellsPerPx
+            });
+          }
+        });
+        function endPointer(event, cancelled) {
+          pointers.delete(event.pointerId);
+          if (pointers.size > 0) {
+            if (gesture && gesture.kind === "pinch") gesture = { kind: "dead" };
+            return;
+          }
+          var g = gesture;
+          gesture = null;
+          if (cancelled || !g || g.kind !== "single" || g.moved) return;
+          if (g.startEdge !== null && ctl.onTapEdge) ctl.onTapEdge(g.startEdge);
+        }
+        svg.addEventListener("pointerup", function (e) { endPointer(e, false); });
+        svg.addEventListener("pointercancel", function (e) { endPointer(e, true); });
+        svg.addEventListener("keydown", function (event) {
+          var edge = event.target && event.target.getAttribute
+            ? event.target.getAttribute("data-edge") : null;
+          if (edge === null) return;
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            if (ctl.onTapEdge) ctl.onTapEdge(Number(edge), true);
+          }
+        });
+      }
+
+      // ---------- app state ----------
+      var app = document.getElementById("app");
+      var screen = "home"; // home | play | tutorial
+      var game = null; // current session
+      var boardCtl = null;
+      var timerId = null;
+
+      function homeView() {
+        var pad = 0.6;
+        return { scale: 1, x: GEO.bounds.minX - pad, y: GEO.bounds.minY - pad };
+      }
+      function newGame(difficulty) {
+        var puzzle = generatePuzzle(difficulty, randomRng());
+        return {
+          difficulty: difficulty,
+          clues: puzzle.clues, solution: puzzle.solution,
+          board: new Array(GEO.edgeCount).fill(0),
+          hinted: [], hints: 0, seconds: 0,
+          history: [], save: null, saveNotice: "", confirmDelete: false,
+          confirmReset: false, paused: false, showRules: false,
+          won: false, wonInfo: null, view: homeView()
+        };
+      }
+      function saveProgress() {
+        if (!game || game.won) return;
+        store.progress[game.difficulty] = {
+          clues: game.clues, solution: game.solution, board: game.board,
+          hinted: game.hinted, hints: game.hints, seconds: game.seconds,
+          save: game.save
+        };
+        persist();
+      }
+      function resumeGame(difficulty) {
+        var p = store.progress[difficulty];
+        if (!p || !p.clues || p.clues.length !== GEO.cellCount ||
+            !p.board || p.board.length !== GEO.edgeCount) return null;
+        return {
+          difficulty: difficulty, clues: p.clues, solution: p.solution,
+          board: p.board.slice(), hinted: (p.hinted || []).slice(),
+          hints: p.hints || 0, seconds: p.seconds || 0,
+          history: [], save: p.save || null, saveNotice: "",
+          confirmDelete: false, confirmReset: false, paused: false,
+          showRules: false, won: false, wonInfo: null, view: homeView()
+        };
+      }
+      function startGame(difficulty, fresh) {
+        screen = "play";
+        app.innerHTML = '<main><p class="making">問題を作っています…</p></main>';
+        window.scrollTo(0, 0);
+        setTimeout(function () {
+          game = (!fresh && resumeGame(difficulty)) || newGame(difficulty);
+          saveProgress();
+          render();
+        }, 30);
+      }
+      function mutate(nextBoard, nextHinted) {
+        game.history.push({ board: game.board, hinted: game.hinted });
+        if (game.history.length > 100) game.history.shift();
+        game.board = nextBoard;
+        game.hinted = nextHinted;
+        game.saveNotice = "";
+        game.confirmDelete = false;
+        saveProgress();
+        checkWin();
+        render();
+      }
+      function checkWin() {
+        if (game.won) return;
+        var result = analyze(GEO, game.clues, game.board);
+        if (!result.isWin) return;
+        game.won = true;
+        var stat = statFor(game.difficulty);
+        var isBest = stat.best === null || game.seconds < stat.best;
+        stat.clears += 1;
+        if (isBest) stat.best = game.seconds;
+        store.stats[game.difficulty] = stat;
+        delete store.progress[game.difficulty];
+        persist();
+        game.wonInfo = { isBest: isBest, best: stat.best, clears: stat.clears };
+      }
+      var deleteTimer = null;
+      function armDeleteTimer() {
+        if (deleteTimer) clearTimeout(deleteTimer);
+        deleteTimer = setTimeout(function () {
+          if (game && game.confirmDelete) {
+            game.confirmDelete = false;
+            game.saveNotice = "";
+            render();
+          }
+        }, 4000);
+      }
+
+      // ---------- home ----------
+      function renderHome() {
+        var cards = DIFFS.map(function (d) {
+          var stat = statFor(d.value);
+          var hasProgress = !!store.progress[d.value];
+          var statText = stat.clears > 0
+            ? "クリア " + stat.clears + "回・ベスト " + (stat.best !== null ? formatTime(stat.best) : "—")
+            : "まだクリアしていません";
+          var actions = hasProgress
+            ? '<div class="diff-actions">' +
+              '<button type="button" class="btn btn-primary grow" data-action="resume" data-diff="' + d.value + '">続きから</button>' +
+              '<button type="button" class="btn btn-soft shrink" data-action="fresh" data-diff="' + d.value + '">新しい問題</button></div>'
+            : '<div class="diff-actions">' +
+              '<button type="button" class="btn btn-primary grow" data-action="fresh" data-diff="' + d.value + '">あそぶ</button></div>';
+          return '<section class="diff-card"><div class="diff-top">' +
+            '<span class="diff-name">' + d.label + '</span>' +
+            '<span class="diff-sub">' + d.sub + "</span></div>" +
+            '<p class="diff-stat">' + statText + (hasProgress ? "・途中経過があります" : "") + "</p>" +
+            actions + "</section>";
+        }).join("");
+        app.innerHTML =
+          "<main>" +
+          '<div class="home-head"><div class="home-icon">' + HEX_ICON + "</div>" +
+          "<h1>六角スリザーリンク</h1>" +
+          '<p class="catch">正六角形のマスで、数字の周り6辺のうち線が通る辺の数を手がかりに1つの輪を作ります。直線の制限はなく、難しさは「0」の数で変わります（やさしいほど「0」が多め）。</p></div>' +
+          '<div class="col" style="margin-top:1.25rem">' +
+          '<button type="button" class="btn btn-outline" data-action="tutorial">はじめての方はチュートリアル</button>' +
+          cards +
+          '<div class="sound-row"><button type="button" class="pill" data-action="sound" aria-pressed="' + store.sound + '">' +
+          (store.sound ? "タップ音 オン" : "タップ音 オフ") + "</button></div>" +
+          '<p class="home-note">記録・ベスト・途中経過は、このブラウザの中に保存されます。</p>' +
+          "</div></main>";
+      }
+
+      // ---------- play ----------
+      function renderPlay() {
+        var analysis = analyze(GEO, game.clues, game.board);
+        var auto = autoX(GEO, game.clues, game.board);
+        var statusHtml;
+        if (game.won) {
+          var sparkles = [
+            ["-52px", "-26px", "var(--shu)", "0.05s"], ["-64px", "10px", "var(--matcha)", "0.15s"],
+            ["-30px", "-36px", "var(--accent)", "0.25s"], ["52px", "-26px", "var(--matcha)", "0.1s"],
+            ["64px", "10px", "var(--shu)", "0.2s"], ["30px", "-36px", "var(--shu)", "0.3s"]
+          ].map(function (sp) {
+            return '<span class="clear-sparkle" aria-hidden="true" style="background:' + sp[2] +
+              ";animation-delay:" + sp[3] + ";--dx:" + sp[0] + ";--dy:" + sp[1] + '"></span>';
+          }).join("");
+          var letters = ["ク", "リ", "ア", "！"].map(function (ch, i) {
+            return '<span class="clear-letter" style="animation-delay:' + (0.12 + i * 0.09) + 's">' + ch + "</span>";
+          }).join("");
+          statusHtml = '<div class="clear-banner" role="status" aria-label="クリア！">' + sparkles +
+            '<span class="mark" aria-hidden="true">' + HEX_ICON + "</span>" +
+            '<span class="clear-word" aria-hidden="true">' + letters + "</span></div>";
+        } else if (analysis.reason) {
+          statusHtml = '<p class="status" role="status"><span class="bad">' + esc(analysis.reason) + "</span></p>";
+        } else if (analysis.satisfiedClues >= analysis.totalClues) {
+          statusHtml = '<p class="status" role="status">数字は全部クリア！1つの輪になれば完成です</p>';
+        } else {
+          statusHtml = '<p class="status" role="status">数字クリア ' + analysis.satisfiedClues +
+            " / " + analysis.totalClues + "</p>";
+        }
+        var boardHtml =
+          '<div class="board-wrap"><div class="board-frame">' +
+          boardSvg({
+            geometry: GEO, clues: game.clues, board: game.board, hinted: game.hinted,
+            autoXEdges: auto, conflictEdges: analysis.conflictEdges,
+            conflictCells: analysis.conflictCells, interactive: !game.won,
+            view: game.view, ariaLabel: "六角スリザーリンクの盤面"
+          }) + "</div>" +
+          '<div class="zoom-row"><p class="zoom-hint" data-zoom-hint role="status">' +
+          (game.view.scale > 1.01 ? "ドラッグで移動できます" : "ピンチで拡大") + "</p>" +
+          '<div class="zoom-pill" role="group" aria-label="盤面の拡大・縮小">' +
+          '<button type="button" data-action="zoom-out" aria-label="盤面を縮小"' +
+          (game.view.scale <= 1.01 ? " disabled" : "") + ">−</button>" +
+          '<span class="zoom-rate" data-zoom-rate aria-label="拡大率 ' + Math.round(game.view.scale * 100) + 'パーセント">' +
+          Math.round(game.view.scale * 100) + "%</span>" +
+          '<button type="button" data-action="zoom-in" aria-label="盤面を拡大"' +
+          (game.view.scale >= MAX_SCALE - 0.01 ? " disabled" : "") + ">＋</button>" +
+          '<button type="button" class="wide" data-action="zoom-reset" aria-label="拡大を元に戻して全体を表示"' +
+          (game.view.scale <= 1.01 ? " disabled" : "") + ">全体</button>" +
+          "</div></div></div>";
+        var belowHtml = "";
+        if (!game.won) {
+          belowHtml =
+            '<p class="howto col">辺をタップ：線 → × → 消す。×の辺は薄くなり、薄い×は自動で付いてタップでは変わりません。盤面はピンチ・＋ボタンで拡大でき、拡大中はドラッグで移動できます</p>' +
+            '<div class="controls col">' +
+            '<button type="button" data-action="undo"' + (game.history.length === 0 ? " disabled" : "") + ">戻す</button>" +
+            '<button type="button" data-action="hint">ヒント' + (game.hints > 0 ? "（" + game.hints + "回）" : "") + "</button>" +
+            (game.confirmReset
+              ? '<button type="button" class="danger" data-action="reset-yes">本当にやり直す</button>' +
+                '<button type="button" data-action="reset-no">やめる</button>'
+              : '<button type="button" data-action="reset">やり直す</button>') +
+            "</div>" +
+            '<div class="save-area col"><div class="save-row">' +
+            '<button type="button" class="save-btn' + (game.save ? " loaded" : "") +
+            '" data-action="save-toggle" aria-pressed="' + !!game.save + '">' +
+            '<svg viewBox="0 0 24 24" fill="' + (game.save ? "currentColor" : "none") +
+            '" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12V21l-6-4.2L6 21z"/></svg>' +
+            (game.save ? "ロード" : "セーブ") + "</button>" +
+            '<button type="button" class="del-btn' + (game.confirmDelete ? " confirm" : "") +
+            '" data-action="save-delete" aria-label="' +
+            (game.confirmDelete ? "もう一度タップで削除" : "セーブを削除") + '"' +
+            (game.save ? "" : " disabled") + ">" +
+            (game.confirmDelete ? "もう一度タップで削除"
+              : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>セーブ削除') +
+            "</button></div>" +
+            '<p class="save-notice" role="status">' + esc(game.saveNotice ||
+              (game.save ? "セーブ済みです。タップするとその盤面に戻ります"
+                : "セーブしておくと、試しに引いたあとで戻ってこられます")) + "</p></div>";
+        } else {
+          var info = game.wonInfo || { isBest: false, best: null, clears: null };
+          belowHtml =
+            '<div class="clear-panel col">' +
+            '<p class="clear-sub">六角スリザーリンク・' + diffLabel(game.difficulty) + "</p>" +
+            '<div class="clear-stats">' +
+            '<div><p class="lab">タイム</p><p class="val">' + formatTime(game.seconds) + "</p></div>" +
+            '<div><p class="lab">ヒント</p><p class="val">' + game.hints + "回</p></div>" +
+            (info.best !== null
+              ? '<div><p class="lab">ベスト</p><p class="val">' + formatTime(info.best) + "</p></div>" : "") +
+            "</div>" +
+            (info.isBest ? '<p><span class="best-badge">自己ベスト更新！</span></p>' : "") +
+            (info.clears !== null
+              ? '<p class="clear-count">この難易度のクリアは合計 ' + info.clears + " 回目です</p>" : "") +
+            '<div class="clear-actions">' +
+            '<button type="button" class="btn btn-primary" data-action="next">もう1問あそぶ</button>' +
+            '<button type="button" class="btn btn-soft" data-action="home">ホームへ戻る</button>' +
+            "</div></div>";
+        }
+        var modalHtml = "";
+        if (game.paused) {
+          modalHtml =
+            '<div class="overlay"><div class="modal" role="dialog" aria-label="一時停止中">' +
+            "<h2>一時停止中</h2>" +
+            '<p class="dim">経過時間 ' + formatTime(game.seconds) + "</p>" +
+            '<button type="button" class="btn btn-primary" data-action="resume-play">再開する</button>' +
+            '<button type="button" class="btn btn-soft" data-action="home">ホームへ戻る</button>' +
+            "</div></div>";
+        } else if (game.showRules) {
+          modalHtml =
+            '<div class="overlay"><div class="modal wide" role="dialog" aria-label="六角スリザーリンクのあそびかた">' +
+            "<h3>六角スリザーリンクのあそびかた</h3><ul>" +
+            RULES.map(function (rule) { return "<li>" + esc(rule) + "</li>"; }).join("") +
+            "</ul>" +
+            '<button type="button" class="btn btn-outline" data-action="tutorial">チュートリアルで練習する</button>' +
+            '<button type="button" class="btn btn-primary" data-action="rules-close">わかった</button>' +
+            "</div></div>";
+        }
+        app.innerHTML =
+          "<main>" +
+          '<div class="bar">' +
+          '<button type="button" class="back" data-action="home">← ホーム</button>' +
+          '<div class="titles"><p class="name">六角スリザーリンク</p>' +
+          '<p class="sub">フリー・' + diffLabel(game.difficulty) + "</p></div>" +
+          '<p class="timer" data-timer aria-label="経過時間 ' + formatTime(game.seconds) + '">' +
+          formatTime(game.seconds) + "</p>" +
+          soundButton("icon-btn") +
+          '<button type="button" class="icon-btn" data-action="pause" aria-label="一時停止"' +
+          (game.won ? " disabled" : "") + '><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>' +
+          '<button type="button" class="icon-btn" data-action="rules" aria-label="あそびかた">？</button>' +
+          "</div>" +
+          statusHtml + boardHtml + belowHtml + modalHtml +
+          "</main>";
+        var svg = app.querySelector("[data-board]");
+        if (svg && !game.won) {
+          boardCtl = {
+            geometry: GEO, view: game.view, zoomable: true,
+            onTapEdge: tapEdge,
+            onViewChange: function (view) {
+              var rate = app.querySelector("[data-zoom-rate]");
+              if (rate) {
+                rate.textContent = Math.round(view.scale * 100) + "%";
+                rate.setAttribute("aria-label", "拡大率 " + Math.round(view.scale * 100) + "パーセント");
+              }
+              var hint = app.querySelector("[data-zoom-hint]");
+              if (hint) hint.textContent = view.scale > 1.01 ? "ドラッグで移動できます" : "ピンチで拡大";
+              var out = app.querySelector('[data-action="zoom-out"]');
+              var inn = app.querySelector('[data-action="zoom-in"]');
+              var reset = app.querySelector('[data-action="zoom-reset"]');
+              if (out) out.disabled = view.scale <= 1.01;
+              if (inn) inn.disabled = view.scale >= MAX_SCALE - 0.01;
+              if (reset) reset.disabled = view.scale <= 1.01;
+            }
+          };
+          attachBoard(svg, boardCtl);
+        } else boardCtl = null;
+      }
+      function tapEdge(edge, viaKeyboard) {
+        if (!game || game.won) return;
+        var auto = autoX(GEO, game.clues, game.board);
+        if (game.hinted.indexOf(edge) !== -1 || auto.has(edge)) {
+          playSound("blocked");
+          return;
+        }
+        var value = game.board[edge];
+        var next = game.board.slice();
+        next[edge] = value === 0 ? 1 : value === 1 ? 2 : 0;
+        playSound(value === 0 ? "place" : value === 1 ? "mark" : "erase");
+        // 再描画後のフォーカス復帰はキーボード操作のときだけ。
+        // タップ後にプログラムから focus() するとフォーカス枠が残る。
+        var hadFocus = viaKeyboard && document.activeElement &&
+          document.activeElement.getAttribute &&
+          document.activeElement.getAttribute("data-edge") === String(edge);
+        mutate(next, game.hinted);
+        if (hadFocus) {
+          var el = app.querySelector('[data-edge="' + edge + '"]');
+          if (el) el.focus({ preventScroll: true });
+        }
+      }
+
+      // ---------- tutorial ----------
+      var TUT_GEO = geometry(3, 3);
+      var TUT_CLUES = [5, 3, 0, -1, 3, 2, -1, -1, 4];
+      var TUT_SOLUTION = (function () {
+        var board = new Array(TUT_GEO.edgeCount).fill(0);
+        [0, 2, 3, 4, 5, 7, 8, 17, 18, 19, 22, 23, 25, 27, 31, 32, 33, 35, 36, 37]
+          .forEach(function (e) { board[e] = 1; });
+        return board;
+      })();
+      var TUT_INITIAL = (function () {
+        var board = TUT_SOLUTION.slice();
+        [2, 3, 4, 5, 19].forEach(function (e) { board[e] = 0; });
+        return board;
+      })();
+      var TUT_PAGES = [
+        {
+          title: "まずは基本ルール", board: "solution",
+          lines: [
+            "正六角形のマスの辺に沿って線を引いて、1つの大きな輪を作るパズルです。",
+            "数字は、その六角形の周りの6辺のうち、線が通る辺の数です（0〜6）。",
+            "輪は枝分かれせず、2つに分かれることもありません。直線の本数に制限もありません。",
+            "下の盤面は完成した輪です。数字の周りの線を数えてみてください。"
+          ]
+        },
+        {
+          title: "「0」の読み方", board: "initial",
+          lines: [
+            "右上の「0」の周りの6辺は、最初から薄くなって薄い×も付いています。そこには線が来ません。",
+            "ある点で線が1本しかつながらなくなった辺も、自動で薄くなります（連鎖することもあります）。数字の本数だけ線が引けた六角形の残りの辺も、自動で薄くなって薄い×が付きます。",
+            "自分で×を付けた辺も薄くなります。×印は自動のものより濃いめです。",
+            "まずは「0」の周りから、線が来ない場所を眺めてみましょう。"
+          ]
+        }
+      ];
+      var TUT_STEPS = [
+        { title: "点の読み方", target: 1, value: 2,
+          lines: ["光っている辺の右の点には、もう線が2本集まっています。",
+            "輪は枝分かれしないので、この辺には線が来ません。",
+            "2回タップして×を付けましょう（1回目は線、2回目で×になります）。"],
+          wrong: "光っている辺に×を付けよう（2回タップだよ）" },
+        { title: "「5」をそろえる", target: 5, value: 1,
+          lines: ["左上の「5」は、6辺のうち5辺が線です。",
+            "下の辺に×が付いたので、残りの辺は全部線になります。",
+            "光っている辺をタップしましょう。"],
+          wrong: "左上の「5」の、光っている辺が線です" },
+        { title: "「5」をそろえる", target: 4, value: 1,
+          lines: ["そのまま左上を回っていきます。", "光っている上の辺も線です。タップしましょう。"],
+          wrong: "左上の「5」の上の、光っている辺も線です" },
+        { title: "線をつなげる", target: 3, value: 1,
+          lines: ["左側も線です。", "光っている辺をタップしましょう。"],
+          wrong: "左側の、光っている辺が線です" },
+        { title: "線をつなげる", target: 2, value: 1,
+          lines: ["あと少しで「5」がそろいます。", "光っている辺をタップしましょう。"],
+          wrong: "左下の、光っている辺で「5」がそろいます" },
+        { title: "最後の1本", target: 19, value: 1,
+          lines: ["最後に下の線へつなげて、輪を閉じましょう。", "光っている辺をタップしてください。"],
+          wrong: "下の線へつながる、光っている辺が最後の1本です" }
+      ];
+      var TUT_DONE = [
+        "本番は7×7です。まずは「0」を探すのがおすすめです。",
+        "盤面の下の「セーブ」で保存しておくと、試しに引いたあとで戻ってこられます。"
+      ];
+      var tut = null;
+      function openTutorial() {
+        screen = "tutorial";
+        tut = { phase: 0, step: 0, board: TUT_INITIAL.slice(), message: "", done: false };
+        render();
+        window.scrollTo(0, 0);
+      }
+      function renderTutorial() {
+        var explainCount = TUT_PAGES.length;
+        var totalPages = explainCount + TUT_STEPS.length;
+        var currentPage = tut.done ? totalPages
+          : tut.phase < explainCount ? tut.phase : explainCount + tut.step;
+        var title, lines, shownBoard, highlight = null, interactive = false;
+        if (tut.done) {
+          title = "チュートリアル完了！"; lines = TUT_DONE; shownBoard = tut.board;
+        } else if (tut.phase < explainCount) {
+          var page = TUT_PAGES[tut.phase];
+          title = page.title; lines = page.lines;
+          shownBoard = page.board === "solution" ? TUT_SOLUTION : TUT_INITIAL;
+        } else {
+          var step = TUT_STEPS[Math.min(tut.step, TUT_STEPS.length - 1)];
+          title = step.title; lines = step.lines; shownBoard = tut.board;
+          highlight = step.target; interactive = true;
+        }
+        var auto = autoX(TUT_GEO, TUT_CLUES, shownBoard);
+        var progress = range(totalPages).map(function (i) {
+          var cls = tut.done || i < currentPage ? "done" : i === currentPage ? "now" : "";
+          return '<span class="' + cls + '"></span>';
+        }).join("");
+        var foot;
+        if (tut.done) {
+          foot = '<button type="button" class="btn btn-primary" data-action="tut-play">やさしい（7×7・0多め）で遊ぶ</button>' +
+            '<div class="row"><button type="button" class="btn btn-soft" data-action="tut-restart">もう一度やる</button>' +
+            '<button type="button" class="btn btn-soft" data-action="home">ホームへ戻る</button></div>';
+        } else if (tut.phase < explainCount) {
+          foot = '<button type="button" class="btn btn-primary" data-action="tut-next">' +
+            (tut.phase === explainCount - 1 ? "やってみよう" : "次へ") + "</button>";
+        } else {
+          foot = '<p class="howto" style="margin:0">辺をタップ：線 → × → 消す。×の辺は薄くなり、薄い×は自動で付いてタップでは変わりません</p>';
+        }
+        app.innerHTML =
+          "<main>" +
+          '<div class="bar">' +
+          '<button type="button" class="back" data-action="home">← ホーム</button>' +
+          '<div class="titles"><p class="name">六角スリザーリンク練習</p>' +
+          '<p class="sub">' + (tut.done ? "完了" : "ページ " + (currentPage + 1) + " / " + totalPages) + "</p></div>" +
+          soundButton("icon-btn") +
+          "</div>" +
+          '<div class="progress" aria-hidden="true">' + progress + "</div>" +
+          '<div class="tut-card col"><span class="accent-bar" aria-hidden="true"></span>' +
+          '<p class="tut-title tut-line">' + esc(title) + "</p>" +
+          '<div class="tut-lines">' + lines.map(function (line, i) {
+            return '<p class="tut-line' + (!tut.done && i === lines.length - 1 ? " strong" : "") +
+              '" style="animation-delay:' + (100 + i * 130) + 'ms">' + esc(line) + "</p>";
+          }).join("") + "</div></div>" +
+          '<p class="tut-message" role="status">' + esc(tut.message) + "</p>" +
+          '<div class="tut-board"><div class="board-frame">' +
+          boardSvg({
+            geometry: TUT_GEO, clues: TUT_CLUES, board: shownBoard,
+            autoXEdges: auto, highlightEdge: highlight, interactive: interactive,
+            ariaLabel: "六角スリザーリンク・チュートリアルの盤面"
+          }) + "</div></div>" +
+          '<div class="tut-foot col">' + foot + "</div>" +
+          "</main>";
+        var svg = app.querySelector("[data-board]");
+        if (svg && interactive) {
+          attachBoard(svg, {
+            geometry: TUT_GEO,
+            view: { scale: 1, x: TUT_GEO.bounds.minX - 0.6, y: TUT_GEO.bounds.minY - 0.6 },
+            zoomable: false,
+            onTapEdge: tutTap
+          });
+        }
+      }
+      function tutTap(edge, viaKeyboard) {
+        if (!tut || tut.done || tut.phase < TUT_PAGES.length) return;
+        var auto = autoX(TUT_GEO, TUT_CLUES, tut.board);
+        var step = TUT_STEPS[Math.min(tut.step, TUT_STEPS.length - 1)];
+        function renderKeepingFocus() {
+          render();
+          // フォーカス復帰はキーボード操作のときだけ（タップ後に
+          // focus() するとフォーカス枠が残るため）。
+          if (!viaKeyboard) return;
+          var el = app.querySelector('[data-edge="' + edge + '"]');
+          if (el) el.focus({ preventScroll: true });
+        }
+        if (auto.has(edge)) {
+          tut.message = "薄くなった辺は自動で決まっているものだよ。タップでは変わらないよ";
+          playSound("blocked"); renderKeepingFocus(); return;
+        }
+        if (edge !== step.target) {
+          tut.message = step.wrong;
+          playSound("blocked"); renderKeepingFocus(); return;
+        }
+        var value = tut.board[edge];
+        var nextValue = value === 0 ? 1 : value === 1 ? 2 : 0;
+        tut.board = tut.board.slice();
+        tut.board[edge] = nextValue;
+        playSound(nextValue === 1 ? "place" : nextValue === 2 ? "mark" : "erase");
+        if (nextValue === step.value) {
+          tut.message = "";
+          if (tut.step >= TUT_STEPS.length - 1) tut.done = true;
+          else tut.step += 1;
+          window.scrollTo(0, 0);
+        } else {
+          tut.message = "もう一度タップすると×になるよ";
+        }
+        renderKeepingFocus();
+      }
+
+      // ---------- render + timer ----------
+      function render() {
+        if (screen === "home") renderHome();
+        else if (screen === "play" && game) renderPlay();
+        else if (screen === "tutorial" && tut) renderTutorial();
+      }
+      timerId = setInterval(function () {
+        if (screen !== "play" || !game || game.paused || game.showRules || game.won) return;
+        game.seconds += 1;
+        var el = app.querySelector("[data-timer]");
+        if (el) {
+          el.textContent = formatTime(game.seconds);
+          el.setAttribute("aria-label", "経過時間 " + formatTime(game.seconds));
+        }
+        if (game.seconds % 5 === 0) saveProgress();
+      }, 1000);
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) saveProgress();
+      });
+      window.addEventListener("pagehide", saveProgress);
+
+      // ---------- actions ----------
+      app.addEventListener("click", function (event) {
+        var btn = event.target.closest ? event.target.closest("[data-action]") : null;
+        if (!btn || btn.disabled) return;
+        var action = btn.getAttribute("data-action");
+        var diff = btn.getAttribute("data-diff");
+        if (action !== "sound") playSound("tap");
+        switch (action) {
+          case "sound":
+            store.sound = !store.sound;
+            persist();
+            if (store.sound) playSound("select");
+            render();
+            break;
+          case "tutorial":
+            if (game) { saveProgress(); game.showRules = false; }
+            openTutorial();
+            break;
+          case "resume": startGame(diff, false); break;
+          case "fresh": startGame(diff, true); break;
+          case "home":
+            saveProgress();
+            screen = "home"; game = null; tut = null;
+            render(); window.scrollTo(0, 0);
+            break;
+          case "next": startGame(game.difficulty, true); break;
+          case "pause":
+            saveProgress(); game.paused = true; render(); break;
+          case "resume-play": game.paused = false; render(); break;
+          case "rules": game.showRules = true; render(); break;
+          case "rules-close": game.showRules = false; render(); break;
+          case "undo": {
+            var prev = game.history.pop();
+            if (!prev) break;
+            game.board = prev.board; game.hinted = prev.hinted;
+            game.saveNotice = ""; game.confirmDelete = false;
+            saveProgress(); render();
+            break;
+          }
+          case "hint": {
+            if (game.won) break;
+            var fix = -1, reveal = -1;
+            for (var e = 0; e < game.board.length; e++) {
+              var value = game.board[e], sol = game.solution[e];
+              if (value !== 0 && (value === 1) !== (sol === 1)) { fix = e; break; }
+              if (reveal === -1 && value === 0 && sol === 1) reveal = e;
+            }
+            var target = fix !== -1 ? fix : reveal;
+            if (target === -1) break;
+            var nextBoard = game.board.slice();
+            nextBoard[target] = game.solution[target];
+            var nextHinted = game.solution[target] === 1 &&
+              game.hinted.indexOf(target) === -1
+              ? game.hinted.concat([target]) : game.hinted;
+            game.hints += 1;
+            mutate(nextBoard, nextHinted);
+            break;
+          }
+          case "reset": game.confirmReset = true; render(); break;
+          case "reset-no": game.confirmReset = false; render(); break;
+          case "reset-yes":
+            game.confirmReset = false;
+            mutate(new Array(GEO.edgeCount).fill(0), []);
+            break;
+          case "save-toggle": {
+            if (game.won) break;
+            game.confirmDelete = false;
+            if (game.save) {
+              var restoredBoard = game.save.board.slice();
+              var restoredHinted = game.save.hinted.slice();
+              game.save = null;
+              mutate(restoredBoard, restoredHinted);
+              game.saveNotice = "ロードしました。もう一度タップでセーブし直せます";
+              saveProgress(); render();
+            } else {
+              game.save = { board: game.board.slice(), hinted: game.hinted.slice() };
+              game.saveNotice = "セーブしました。もう一度タップでロードできます";
+              saveProgress(); render();
+            }
+            break;
+          }
+          case "save-delete": {
+            if (game.won || !game.save) break;
+            if (!game.confirmDelete) {
+              game.confirmDelete = true;
+              game.saveNotice = "このまま少し待つとキャンセルされます";
+              armDeleteTimer(); render();
+            } else {
+              game.confirmDelete = false;
+              game.save = null;
+              game.saveNotice = "セーブを削除しました";
+              saveProgress(); render();
+            }
+            break;
+          }
+          case "zoom-in":
+            if (boardCtl) boardCtl.zoomAt(game.view.scale * 1.5, 0.5, 0.5);
+            break;
+          case "zoom-out":
+            if (boardCtl) boardCtl.zoomAt(game.view.scale / 1.5, 0.5, 0.5);
+            break;
+          case "zoom-reset":
+            if (boardCtl) boardCtl.resetView();
+            break;
+          case "tut-next":
+            tut.phase += 1; tut.message = "";
+            render(); window.scrollTo(0, 0);
+            break;
+          case "tut-restart":
+            tut = { phase: 0, step: 0, board: TUT_INITIAL.slice(), message: "", done: false };
+            render(); window.scrollTo(0, 0);
+            break;
+          case "tut-play": startGame("easy", false); break;
+        }
+      });
+
+      render();
+    </script>
+  </body>
+</html>
